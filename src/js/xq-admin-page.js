@@ -1,10 +1,10 @@
 /*!
- * xq-admin-page v1.1.3 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.1.4 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
- * LICENSE SSPL-1.0
+ * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
  */
- "use strict";
+"use strict";
 (() => {
   // src/ts/xq-option.ts
   var DEFAULT_OPTIONS = {
@@ -1721,6 +1721,7 @@
       captcha.addEventListener("click", (event) => {
         const target = event.currentTarget;
         let src = target.getAttribute("src");
+        if (!src) return;
         if (src.includes("?")) {
           src = src.slice(0, Math.max(0, src.lastIndexOf("?")));
           src = src + "?xq-r=" + Math.random().toString();
