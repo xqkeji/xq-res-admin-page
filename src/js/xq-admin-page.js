@@ -25,7 +25,6 @@
     authTableClass: ".xq-auth-table",
     authCheckTableClass: ".xq-auth-check-table",
     authCheckRowClass: ".xq-auth-check-row",
-    captchaClass: ".xq-captcha",
     pageSizeId: "#xq-page-size"
   };
   var tablelistOptions = {};
@@ -1713,26 +1712,6 @@
     }
   };
 
-  // src/ts/xq-captcha.ts
-  var bindCaptcha = () => {
-    const captchaClass = getOption("captchaClass");
-    const captcha = document.querySelector(captchaClass);
-    if (captcha) {
-      captcha.addEventListener("click", (event) => {
-        const target = event.currentTarget;
-        let src = target.getAttribute("src");
-        if (!src) return;
-        if (src.includes("?")) {
-          src = src.slice(0, Math.max(0, src.lastIndexOf("?")));
-          src = src + "?xq-r=" + Math.random().toString();
-        } else {
-          src = src + "?xq-r=" + Math.random().toString();
-        }
-        target.setAttribute("src", src);
-      });
-    }
-  };
-
   // src/ts/xq-order.ts
   var bindOrder = () => {
     const table2 = getTable();
@@ -1865,7 +1844,6 @@
     bindBack();
     bindAuth();
     bindFileinput();
-    bindCaptcha();
   };
 
   // src/ts/index.ts
