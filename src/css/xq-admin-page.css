@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.3.0 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.4.0 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -71,15 +71,73 @@ body {
 #xqkeji-page-body .xqkeji-check-group li label {
   margin-left: 0.5rem;
 }
-#xqkeji-page-body .xq-auth-table td {
+#xqkeji-page-body .xq-auth-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+#xqkeji-page-body .xq-auth-tools .xq-auth-search {
+  width: auto;
+  max-width: 16rem;
+}
+#xqkeji-page-body .xq-auth-tools .xq-auth-only {
+  font-weight: 400;
+  white-space: nowrap;
+}
+#xqkeji-page-body .xq-auth-tools .xq-auth-only .form-check-input {
+  margin-right: 0.35rem;
+}
+#xqkeji-page-body .xq-auth-tools .xq-auth-summary {
+  color: #6c757d;
+  font-size: 0.85rem;
+}
+#xqkeji-page-body .xq-auth-table td,
+#xqkeji-page-body .xq-scope-table td {
   vertical-align: middle;
 }
-#xqkeji-page-body .xq-auth-table .xq-auth-check-table {
-  height: 3rem;
+#xqkeji-page-body .xq-auth-table .xq-auth-fold,
+#xqkeji-page-body .xq-scope-table .xq-auth-fold {
+  border: 0;
+  background: none;
+  padding: 0 0.35rem;
+  line-height: 1;
+  color: #6c757d;
+  cursor: pointer;
 }
-#xqkeji-page-body .xq-auth-table .xq-auth-check-row {
+#xqkeji-page-body .xq-auth-table .xq-auth-count,
+#xqkeji-page-body .xq-scope-table .xq-auth-count {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 0.6rem;
+  background: #e9ecef;
+  color: #495057;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+#xqkeji-page-body .xq-auth-table .xq-auth-count.xq-auth-count-none,
+#xqkeji-page-body .xq-scope-table .xq-auth-count.xq-auth-count-none {
+  color: #adb5bd;
+}
+#xqkeji-page-body .xq-auth-table .xq-auth-check-table,
+#xqkeji-page-body .xq-scope-table .xq-auth-check-table {
+  height: 3rem;
+  text-align: left;
+}
+#xqkeji-page-body .xq-auth-table .xq-auth-check-row,
+#xqkeji-page-body .xq-scope-table .xq-auth-check-row {
   min-width: 10rem;
   min-height: 4rem;
+}
+#xqkeji-page-body .xq-auth-table.xq-auth-collapsed tr:not(:first-child), #xqkeji-page-body .xq-auth-table.xq-auth-nomatch tr:not(:first-child),
+#xqkeji-page-body .xq-scope-table.xq-auth-collapsed tr:not(:first-child),
+#xqkeji-page-body .xq-scope-table.xq-auth-nomatch tr:not(:first-child) {
+  display: none;
+}
+#xqkeji-page-body .xq-auth-table li.xq-auth-item-hide,
+#xqkeji-page-body .xq-auth-table tr.xq-auth-row-hide {
+  display: none !important;
 }
 #xqkeji-page-body .xqkeji-auth-check {
   list-style: none;
@@ -97,6 +155,18 @@ body {
 }
 #xqkeji-page-body .xq-tab-form .tab-content {
   padding-top: 0.5rem;
+}
+#xqkeji-page-body .xq-scope-table td {
+  text-align: left;
+}
+#xqkeji-page-body .xq-scope-table {
+  --bs-table-border-color: var(--bs-border-color-translucent);
+  --bs-border-color: var(--bs-border-color-translucent);
+}
+#xqkeji-page-body .xq-scope-table .xq-scope-select {
+  display: inline-block;
+  width: auto;
+  margin-left: 0.35rem;
 }
 
 .xq-captcha {

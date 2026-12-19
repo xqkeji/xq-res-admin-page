@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.3.0 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.4.0 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -25,6 +25,7 @@
     authTableClass: ".xq-auth-table",
     authCheckTableClass: ".xq-auth-check-table",
     authCheckRowClass: ".xq-auth-check-row",
+    scopeWrapClass: ".xq-scope-wrap",
     pageSizeId: "#xq-page-size"
   };
   var tablelistOptions = {};
@@ -33,7 +34,7 @@
     if (options) {
       for (const option in options) {
         if (Object.hasOwn(tablelistOptions, option)) {
-          treegridOptions[option] = options[option];
+          tablelistOptions[option] = options[option];
         }
       }
     }
@@ -399,12 +400,12 @@
 
   // src/ts/xq-copy.ts
   var copy = (text) => {
-    const el = document.createElement("input");
-    el.setAttribute("value", text);
-    document.body.append(el);
-    el.select();
+    const el2 = document.createElement("input");
+    el2.setAttribute("value", text);
+    document.body.append(el2);
+    el2.select();
     document.execCommand("copy");
-    el.remove();
+    el2.remove();
   };
   var bindCopy = (element) => {
     const copyBtnClass = getOption("copyBtnClass");
@@ -1069,7 +1070,7 @@
   };
   function findSortable(element, event) {
     if (event.composedPath) {
-      return event.composedPath().find((el) => el.isSortable);
+      return event.composedPath().find((el2) => el2.isSortable);
     }
     while (element.isSortable !== true) {
       element = element.parentElement;
@@ -1601,8 +1602,8 @@
           backpage = item.toString();
         }
       }
-      for (const el of els) {
-        el.addEventListener("click", (event) => {
+      for (const el2 of els) {
+        el2.addEventListener("click", (event) => {
           event.preventDefault();
           if (backpage) {
             document.location.href = backpage;
@@ -1617,52 +1618,417 @@
   };
 
   // src/ts/xq-auth.ts
+  var plainText = (node) => {
+    return (node ? node.textContent || "" : "").replace(/\s+/g, " ").trim();
+  };
+  var newBadge = (extra) => {
+    const badge = document.createElement("span");
+    badge.className = "xq-auth-count " + extra;
+    return badge;
+  };
+  var fillBadge = (badge, granted, total) => {
+    badge.textContent = granted + "/" + total;
+    badge.classList.toggle("xq-auth-count-none", granted === 0);
+  };
   var bindAuth = () => {
     const authTableClass = getOption("authTableClass");
     const auth_tables = document.querySelectorAll(authTableClass);
-    if (auth_tables) {
-      for (const auth_table of auth_tables) {
-        const authCheckTableClass = getOption("authCheckTableClass");
-        const check_table = auth_table.querySelector(authCheckTableClass);
-        if (check_table) {
-          const table_check_all = check_table.querySelector("input[type=checkbox]");
-          if (table_check_all) {
-            table_check_all.addEventListener("click", (event) => {
-              const target = event.currentTarget;
-              const { checked } = target;
-              const other_checks = auth_table.querySelectorAll("input[type=checkbox]:not(" + authCheckTableClass + ">input[type=checkbox])");
-              for (const other_check of other_checks) {
-                if (checked) {
-                  other_check.checked = true;
-                } else {
-                  other_check.checked = false;
-                }
-              }
-            });
+    if (!auth_tables.length) {
+      return;
+    }
+    const authCheckTableClass = getOption("authCheckTableClass");
+    const authCheckRowClass = getOption("authCheckRowClass");
+    const actionSelector = ".xqkeji-auth-check input[type=checkbox]";
+    const modules = [];
+    for (const table2 of auth_tables) {
+      const head_cell = table2.querySelector(authCheckTableClass);
+      const head = head_cell ? head_cell.querySelector("input[type=checkbox]") : null;
+      if (!head_cell || !head) {
+        continue;
+      }
+      const scope = plainText(head_cell).toLowerCase();
+      const groups = [];
+      for (const row of table2.querySelectorAll(authCheckRowClass)) {
+        const row_head = row.querySelector("input[type=checkbox]");
+        const cell = next(row, "td")[0];
+        const items = cell ? Array.prototype.slice.call(cell.querySelectorAll(actionSelector)) : [];
+        const badge = newBadge("xq-auth-count-row");
+        if (row_head && row_head.parentNode) {
+          row_head.parentNode.appendChild(badge);
+        }
+        const rowScope = scope + " " + plainText(row).toLowerCase() + " " + (row_head ? row_head.getAttribute("name") || "" : "");
+        const texts = [];
+        for (const item of items) {
+          texts.push((rowScope + " " + plainText(item.closest("li")) + " " + (item.getAttribute("name") || "")).toLowerCase());
+        }
+        groups.push({ row: row.closest("tr") || row, head: row_head, items, texts, badge });
+      }
+      const fold = document.createElement("button");
+      fold.type = "button";
+      fold.className = "xq-auth-fold";
+      fold.appendChild(document.createElement("i"));
+      head_cell.insertBefore(fold, head);
+      const mod_badge = newBadge("xq-auth-count-module");
+      head_cell.appendChild(mod_badge);
+      modules.push({ table: table2, head, groups, badge: mod_badge, fold, collapsed: true });
+    }
+    if (!modules.length) {
+      return;
+    }
+    const tools = document.createElement("div");
+    tools.className = "xq-auth-tools";
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "form-control form-control-sm xq-auth-search";
+    search.placeholder = "\u641C\u7D22\u6743\u9650\u540D / \u63A7\u5236\u5668";
+    const only = document.createElement("label");
+    only.className = "form-check form-check-inline mb-0 xq-auth-only";
+    const only_box = document.createElement("input");
+    only_box.type = "checkbox";
+    only_box.className = "form-check-input xq-auth-only-selected";
+    only.appendChild(only_box);
+    only.appendChild(document.createTextNode("\u4EC5\u663E\u793A\u5DF2\u9009"));
+    const summary = document.createElement("span");
+    summary.className = "xq-auth-summary";
+    tools.appendChild(search);
+    tools.appendChild(only);
+    tools.appendChild(summary);
+    const holder = modules[0].table;
+    if (holder.parentNode) {
+      holder.parentNode.insertBefore(tools, holder);
+    }
+    const applyView = () => {
+      const keyword = search.value.trim().toLowerCase();
+      const onlySelected = only_box.checked;
+      const filtering = keyword !== "" || onlySelected;
+      for (const mod of modules) {
+        let visible = 0;
+        for (const group of mod.groups) {
+          let shown = 0;
+          for (let i = 0; i < group.items.length; i++) {
+            const hit = (keyword === "" || group.texts[i].indexOf(keyword) >= 0) && (!onlySelected || group.items[i].checked);
+            const li = group.items[i].closest("li");
+            if (li) {
+              li.classList.toggle("xq-auth-item-hide", !hit);
+            }
+            if (hit) {
+              shown++;
+            }
+          }
+          group.row.classList.toggle("xq-auth-row-hide", filtering && shown === 0);
+          visible += shown;
+        }
+        const folded = !filtering && mod.collapsed;
+        mod.table.classList.toggle("xq-auth-nomatch", filtering && visible === 0);
+        mod.table.classList.toggle("xq-auth-collapsed", folded);
+        const mark = mod.fold.firstElementChild;
+        if (mark) {
+          mark.className = "bi " + (folded ? "bi-chevron-right" : "bi-chevron-down");
+        }
+        mod.fold.title = folded ? "\u5C55\u5F00\u8BE5\u6A21\u5757" : "\u6536\u8D77\u8BE5\u6A21\u5757";
+      }
+    };
+    const refresh = () => {
+      let granted = 0;
+      let total = 0;
+      for (const mod of modules) {
+        let mod_granted = 0;
+        let mod_total = 0;
+        for (const group of mod.groups) {
+          let group_granted = 0;
+          for (const item of group.items) {
+            if (item.checked) {
+              group_granted++;
+            }
+          }
+          const group_all = group_granted > 0 && group_granted === group.items.length;
+          if (group.head) {
+            group.head.checked = group_all;
+            group.head.indeterminate = !group_all && group_granted > 0;
+          }
+          fillBadge(group.badge, group_granted, group.items.length);
+          mod_granted += group_granted;
+          mod_total += group.items.length;
+        }
+        const mod_all = mod_granted > 0 && mod_granted === mod_total;
+        mod.head.checked = mod_all;
+        mod.head.indeterminate = !mod_all && mod_granted > 0;
+        fillBadge(mod.badge, mod_granted, mod_total);
+        granted += mod_granted;
+        total += mod_total;
+      }
+      summary.textContent = modules.length + " \u4E2A\u6A21\u5757 \xB7 \u5DF2\u6388\u6743 " + granted + "/" + total;
+      applyView();
+    };
+    for (const mod of modules) {
+      mod.fold.addEventListener("click", () => {
+        mod.collapsed = !mod.collapsed;
+        applyView();
+      });
+    }
+    for (const table2 of auth_tables) {
+      table2.addEventListener("click", (event) => {
+        const target = event.target;
+        if (!target || target.tagName !== "INPUT") {
+          return;
+        }
+        let covered = null;
+        for (const mod of modules) {
+          if (mod.head === target) {
+            covered = Array.prototype.slice.call(mod.table.querySelectorAll(actionSelector));
+            break;
+          }
+          for (const group of mod.groups) {
+            if (group.head === target) {
+              covered = group.items;
+              break;
+            }
+          }
+          if (covered) {
+            break;
           }
         }
-        const authCheckRowClass = getOption("authCheckRowClass");
-        const check_rows = auth_table.querySelectorAll(authCheckRowClass);
-        for (const check_row of check_rows) {
-          const row_check_all = check_row.querySelector("input[type=checkbox]");
-          if (row_check_all) {
-            row_check_all.addEventListener("click", (event) => {
-              const target = event.currentTarget;
-              const { checked } = target;
-              const next_td = next(check_row, "td")[0];
-              const next_td_checks = next_td.querySelectorAll("input[type=checkbox]");
-              for (const next_td_check of next_td_checks) {
-                if (checked) {
-                  next_td_check.checked = true;
-                } else {
-                  next_td_check.checked = false;
-                }
-              }
-            });
+        if (covered) {
+          for (const item of covered) {
+            item.checked = target.checked;
+          }
+        }
+        refresh();
+      });
+    }
+    search.addEventListener("input", applyView);
+    only_box.addEventListener("change", applyView);
+    const form = modules[0].table.closest("form");
+    if (form) {
+      form.addEventListener("reset", () => {
+        setTimeout(refresh, 0);
+      });
+    }
+    refresh();
+  };
+
+  // src/ts/xq-datascope.ts
+  var SCOPE_MODES = [
+    ["", "\u672A\u9009\uFF08\u6309\u6700\u4E25\uFF09"],
+    ["self", "\u4EC5\u672C\u4EBA"],
+    ["dept", "\u672C\u90E8\u95E8"],
+    ["dept_child", "\u672C\u90E8\u95E8\u53CA\u5176\u5B50\u90E8\u95E8"],
+    ["all", "\u5168\u90E8\u6570\u636E"]
+  ];
+  var ACT_MODES = [["", "\u8DDF\u968F\u63A7\u5236\u5668"]].concat(SCOPE_MODES.slice(1));
+  var MIXED = "mixed";
+  var nameValue = (name) => {
+    const matched = name ? name.match(/\[(.+)\]/) : null;
+    return matched ? matched[1] : "";
+  };
+  var el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== void 0) {
+      node.textContent = text;
+    }
+    return node;
+  };
+  var cellTitle = (node) => {
+    const parts = node ? Array.prototype.filter.call(node.childNodes, (child) => child.nodeType === 3).map((child) => child.textContent || "") : [];
+    return parts.join(" ").replace(/\s+/g, " ").trim();
+  };
+  var newFold = () => {
+    const fold = el("button", "xq-auth-fold");
+    fold.type = "button";
+    fold.appendChild(document.createElement("i"));
+    return fold;
+  };
+  var fillFold = (fold, opened, title) => {
+    const mark = fold.firstElementChild;
+    if (mark) {
+      mark.className = "bi " + (opened ? "bi-chevron-down" : "bi-chevron-right");
+    }
+    fold.title = title;
+  };
+  var newSelect = (name, modes) => {
+    const select = document.createElement("select");
+    select.className = "form-select form-select-sm xq-scope-select";
+    if (name) {
+      select.name = name;
+    }
+    for (const [value, text] of modes) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = text;
+      if (value === "") {
+        option.setAttribute("selected", "selected");
+      }
+      select.appendChild(option);
+    }
+    return select;
+  };
+  var labelOf = (input) => {
+    const sibling = input.nextElementSibling;
+    return sibling && sibling.tagName === "LABEL" ? (sibling.textContent || "").trim() : "";
+  };
+  var countOff = (group) => {
+    let off = 0;
+    for (const act of group.acts) {
+      if (act.value !== "" && act.value !== group.select.value) {
+        off++;
+      }
+    }
+    return off;
+  };
+  var bindDatascope = () => {
+    const wrap = document.querySelector(getOption("scopeWrapClass"));
+    const authTables = document.querySelectorAll(getOption("authTableClass"));
+    if (!wrap || !authTables.length) {
+      return;
+    }
+    const authCheckTableClass = getOption("authCheckTableClass");
+    const authCheckRowClass = getOption("authCheckRowClass");
+    const modules = [];
+    for (const authTable of authTables) {
+      const head_cell = authTable.querySelector(authCheckTableClass);
+      const cells = Array.prototype.filter.call(
+        authTable.querySelectorAll(authCheckRowClass),
+        (cell) => cell.querySelector("input[xq-scope]")
+      );
+      if (!head_cell || !cells.length) {
+        continue;
+      }
+      const table2 = el("table", "table table-bordered table-hover table-striped xq-scope-table");
+      const body = document.createElement("tbody");
+      const head_row = document.createElement("tr");
+      const mod_cell = el("td", "xq-auth-check-table");
+      mod_cell.setAttribute("colspan", "2");
+      const fold = newFold();
+      const mod_select = newSelect("", SCOPE_MODES.concat([[MIXED, "\u5404\u63A7\u5236\u5668\u81EA\u5B9A"]]));
+      const mod_badge = el("span", "xq-auth-count xq-auth-count-module");
+      mod_cell.appendChild(fold);
+      mod_cell.appendChild(document.createTextNode(" " + cellTitle(head_cell) + " "));
+      mod_cell.appendChild(mod_select);
+      mod_cell.appendChild(mod_badge);
+      head_row.appendChild(mod_cell);
+      body.appendChild(head_row);
+      const mod = { table: table2, fold, badge: mod_badge, select: mod_select, groups: [], collapsed: true };
+      for (const cell of cells) {
+        const controller = cell.querySelector("input[xq-scope]");
+        const url = nameValue(controller.getAttribute("name"));
+        const row = document.createElement("tr");
+        const cell_res = el("td", "xq-auth-check-row");
+        const select = newSelect("dataScope[" + url + "]", SCOPE_MODES);
+        const group_badge = el("span", "xq-auth-count xq-auth-count-row");
+        cell_res.appendChild(document.createTextNode(" " + (cellTitle(cell) || url) + " "));
+        cell_res.appendChild(select);
+        cell_res.appendChild(group_badge);
+        row.appendChild(cell_res);
+        const cell_acts = el("td", "");
+        const ul = el("ul", "xqkeji-auth-check");
+        cell_acts.appendChild(ul);
+        row.appendChild(cell_acts);
+        const next_cells = next(cell, "td");
+        const actionInputs = next_cells[0] ? Array.prototype.slice.call(next_cells[0].querySelectorAll(".xqkeji-auth-check input[type=checkbox]")) : [];
+        const acts = [];
+        for (const input of actionInputs) {
+          const full = nameValue(input.getAttribute("name"));
+          const act = full.indexOf(url + "/") === 0 ? full.slice(url.length + 1) : full;
+          if (!act) {
+            continue;
+          }
+          const li = el("li", "d-flex align-items-center");
+          const act_select = newSelect("dataScope[" + url + "/" + act + "]", ACT_MODES);
+          li.appendChild(el("label", "", labelOf(input) || act));
+          li.appendChild(act_select);
+          ul.appendChild(li);
+          acts.push(act_select);
+        }
+        mod.groups.push({ select, badge: group_badge, acts });
+        body.appendChild(row);
+      }
+      table2.appendChild(body);
+      wrap.appendChild(table2);
+      modules.push(mod);
+    }
+    if (!modules.length) {
+      return;
+    }
+    const refresh = () => {
+      for (const mod of modules) {
+        let set = 0;
+        let same = "";
+        let first = true;
+        for (const group of mod.groups) {
+          if (group.select.value !== "") {
+            set++;
+          }
+          if (first) {
+            same = group.select.value;
+            first = false;
+          } else if (group.select.value !== same) {
+            same = MIXED;
+          }
+          const off = countOff(group);
+          group.badge.textContent = group.acts.length + " \u52A8\u4F5C" + (off ? " \xB7 " + off + " \u5355\u72EC\u6307\u5B9A" : "");
+          group.badge.classList.toggle("xq-auth-count-none", off === 0);
+        }
+        mod.select.value = same;
+        mod.badge.textContent = set + "/" + mod.groups.length;
+        mod.badge.classList.toggle("xq-auth-count-none", set === 0);
+        mod.table.classList.toggle("xq-auth-collapsed", mod.collapsed);
+        fillFold(mod.fold, !mod.collapsed, mod.collapsed ? "\u5C55\u5F00\u8BE5\u6A21\u5757" : "\u6536\u8D77\u8BE5\u6A21\u5757");
+      }
+    };
+    const followModule = (mod) => {
+      const value = mod.select.value;
+      if (value === MIXED) {
+        return;
+      }
+      for (const group of mod.groups) {
+        group.select.value = value;
+        for (const act of group.acts) {
+          act.value = value || "";
+        }
+      }
+    };
+    const followGroup = (group) => {
+      for (const act of group.acts) {
+        act.value = group.select.value || "";
+      }
+    };
+    for (const mod of modules) {
+      mod.fold.addEventListener("click", () => {
+        mod.collapsed = !mod.collapsed;
+        refresh();
+      });
+    }
+    wrap.addEventListener("change", (event) => {
+      const target = event.target;
+      if (!target || !target.classList.contains("xq-scope-select")) {
+        return;
+      }
+      for (const mod of modules) {
+        if (mod.select === target) {
+          followModule(mod);
+          refresh();
+          return;
+        }
+        for (const group of mod.groups) {
+          if (group.select === target) {
+            followGroup(group);
+            refresh();
+            return;
           }
         }
       }
+      refresh();
+    });
+    const form = wrap.closest("form");
+    if (form) {
+      form.addEventListener("reset", () => {
+        setTimeout(refresh, 0);
+      });
     }
+    refresh();
   };
 
   // src/ts/xq-fileinput.ts
@@ -1821,6 +2187,286 @@
     }
   };
 
+  // node_modules/xq-rows/dist/index.mjs
+  var GRIP = '<span class="xq-rows-grip text-muted me-2" draggable="true" title="\u62D6\u52A8\u6392\u5E8F" style="cursor:move">&#8801;</span>';
+  var DEFAULT_TEXTS = {
+    add: "\u6DFB\u52A0",
+    edit: "\u7F16\u8F91",
+    rowEdit: "\u7F16\u8F91",
+    del: "\u5220\u9664",
+    none: "\u6682\u65E0\u6570\u636E"
+  };
+  var HTML_ESCAPES = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;"
+  };
+  var escapeText = (value) => {
+    return String(value).replace(/[&<>"]/g, (ch) => HTML_ESCAPES[ch]);
+  };
+  var inputOf = (box) => {
+    return box.querySelector("input[type=hidden]");
+  };
+  var textsOf = (box) => {
+    let texts = {};
+    try {
+      texts = JSON.parse(inputOf(box)?.getAttribute("data-rows") || "{}");
+    } catch (err) {
+      texts = {};
+    }
+    return Object.assign({}, DEFAULT_TEXTS, texts);
+  };
+  var fieldsOf = (box) => {
+    const out = [];
+    const heads = box.querySelectorAll("thead th[field]");
+    for (const head of heads) {
+      const field = head.getAttribute("field");
+      if (field) {
+        out.push(field);
+      }
+    }
+    return out;
+  };
+  var dictsOf = (box) => {
+    const out = {};
+    const selects = box.querySelectorAll(".xq-rows-proto select[data-key]");
+    for (const select of selects) {
+      const key = select.getAttribute("data-key");
+      if (!key) {
+        continue;
+      }
+      const map = {};
+      if (select instanceof HTMLSelectElement) {
+        for (const option of select.options) {
+          if (option.value !== "") {
+            map[option.value] = option.text;
+          }
+        }
+      }
+      out[key] = map;
+    }
+    return out;
+  };
+  var readRows = (box) => {
+    const raw = inputOf(box)?.value || "";
+    if (raw === "") {
+      return [];
+    }
+    try {
+      return JSON.parse(raw) || [];
+    } catch (err) {
+      return [];
+    }
+  };
+  var sortEnabled = (box) => {
+    return box.classList.contains("xq-rows-sort");
+  };
+  var drawRows = (box) => {
+    const body = box.querySelector(".xq-rows-body");
+    if (!body) {
+      return;
+    }
+    const fields = fieldsOf(box);
+    const dicts = dictsOf(box);
+    const names = textsOf(box);
+    const rows = readRows(box);
+    const grip = sortEnabled(box) ? GRIP : "";
+    let html = "";
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      html += '<tr data-i="' + String(i) + '">';
+      for (const field of fields) {
+        const value = row[field] === void 0 ? "" : String(row[field]);
+        const label = dicts[field] && dicts[field][value] ? dicts[field][value] : row[field + "_text"] || value;
+        html += "<td>" + escapeText(label) + "</td>";
+      }
+      html += "<td>" + grip + '<a href="javascript:;" class="xq-rows-edit me-2">' + escapeText(names.rowEdit) + "</a>";
+      html += '<a href="javascript:;" class="xq-rows-del text-danger">' + escapeText(names.del) + "</a></td>";
+      html += "</tr>";
+    }
+    if (rows.length === 0) {
+      html = '<tr><td colspan="' + String(fields.length + 1) + '" class="text-secondary">' + escapeText(names.none) + "</td></tr>";
+    }
+    body.innerHTML = html;
+  };
+  var writeRows = (box, rows) => {
+    const input = inputOf(box);
+    if (input) {
+      input.value = rows.length ? JSON.stringify(rows) : "";
+    }
+    drawRows(box);
+  };
+  var onSortUpdate = (box) => {
+    const body = box.querySelector(".xq-rows-body");
+    if (!body) {
+      return;
+    }
+    const rows = readRows(box);
+    const next2 = [];
+    const trs = body.querySelectorAll("tr[data-i]");
+    for (const tr of trs) {
+      const at = Number(tr.getAttribute("data-i"));
+      if (rows[at] !== void 0) {
+        next2.push(rows[at]);
+      }
+    }
+    if (next2.length !== rows.length) {
+      drawRows(box);
+      return;
+    }
+    const input = inputOf(box);
+    if (input) {
+      input.value = next2.length ? JSON.stringify(next2) : "";
+    }
+    trs.forEach((tr, i) => {
+      tr.setAttribute("data-i", String(i));
+    });
+  };
+  var bindSort = (box) => {
+    const body = box.querySelector(".xq-rows-body");
+    if (!body) {
+      return;
+    }
+    sortable(body, {
+      items: "tr[data-i]",
+      handle: ".xq-rows-grip",
+      placeholder: '<tr><td class="table-light" colspan="' + String(fieldsOf(box).length + 1) + '">&nbsp;</td></tr>'
+    });
+    body.addEventListener("sortupdate", () => {
+      onSortUpdate(box);
+    });
+  };
+  var prototypeOf = (box) => {
+    const proto = box.querySelector(".xq-rows-proto");
+    return proto ? proto.innerHTML.replace(/ disabled(=("[^"]*")|='[^']*')?/g, "") : "";
+  };
+  var pickedOf = (el2) => {
+    if (el2 instanceof HTMLSelectElement) {
+      const option = el2.options[el2.selectedIndex];
+      return { value: option ? option.value : "", text: option ? option.text : "" };
+    }
+    const value = el2 instanceof HTMLInputElement || el2 instanceof HTMLTextAreaElement ? el2.value : "";
+    return { value, text: value };
+  };
+  var openModal = (box, index) => {
+    if (document.querySelector("#xq-bs-modal.show")) {
+      return;
+    }
+    const rows = readRows(box);
+    const row = index === null ? {} : rows[index];
+    const editing = index !== null;
+    const names = textsOf(box);
+    let modal = null;
+    xqConfirm({
+      title: editing ? names.edit : names.add,
+      type: "confirm",
+      content: prototypeOf(box),
+      confirm: () => {
+        if (!modal) {
+          return;
+        }
+        const inputs = modal.querySelectorAll("[data-key]");
+        const next2 = {};
+        for (const el2 of inputs) {
+          const key = el2.getAttribute("data-key");
+          if (key) {
+            const picked = pickedOf(el2);
+            next2[key] = picked.value;
+            next2[key + "_text"] = picked.text;
+          }
+        }
+        const first = fieldsOf(box)[0];
+        if (first && next2[first] === "") {
+          return;
+        }
+        const all = readRows(box);
+        if (editing && index !== null) {
+          all[index] = next2;
+        } else {
+          if (first) {
+            for (let j = 0; j < all.length; j++) {
+              if (all[j][first] === next2[first]) {
+                all[j] = next2;
+                writeRows(box, all);
+                return;
+              }
+            }
+          }
+          all.push(next2);
+        }
+        writeRows(box, all);
+      }
+    });
+    modal = document.querySelector("#xq-bs-modal.show");
+    if (editing && modal && row) {
+      const fills = modal.querySelectorAll("[data-key]");
+      for (const el2 of fills) {
+        const key = el2.getAttribute("data-key");
+        if (key && row[key] !== void 0 && (el2 instanceof HTMLSelectElement || el2 instanceof HTMLInputElement || el2 instanceof HTMLTextAreaElement)) {
+          el2.value = String(row[key]);
+        }
+      }
+    }
+  };
+  var indexOfRow = (box, node) => {
+    const tr = node.closest("tr");
+    const list = box.querySelectorAll(".xq-rows-body tr");
+    let at = -1;
+    list.forEach((row, i) => {
+      if (row === tr) {
+        at = i;
+      }
+    });
+    return at;
+  };
+  var onRowsClick = (event) => {
+    const target = event.target;
+    if (!target || !target.closest) {
+      return;
+    }
+    const add = target.closest(".xq-rows-add");
+    if (add) {
+      const box2 = add.closest(".xq-rows");
+      if (box2) {
+        openModal(box2, null);
+      }
+      return;
+    }
+    const box = target.closest(".xq-rows");
+    if (!box) {
+      return;
+    }
+    const edit = target.closest(".xq-rows-edit");
+    if (edit) {
+      const at = indexOfRow(box, edit);
+      if (at >= 0) {
+        openModal(box, at);
+      }
+      return;
+    }
+    const del = target.closest(".xq-rows-del");
+    if (del) {
+      const rows = readRows(box);
+      const pos = indexOfRow(box, del);
+      if (pos >= 0) {
+        rows.splice(pos, 1);
+        writeRows(box, rows);
+      }
+    }
+  };
+  var bindRows = () => {
+    document.addEventListener("click", onRowsClick);
+    const boxes = document.querySelectorAll(".xq-rows");
+    for (const box of boxes) {
+      drawRows(box);
+      if (sortEnabled(box)) {
+        bindSort(box);
+      }
+    }
+  };
+  window.xqRows = bindRows;
+
   // src/ts/xq-init.ts
   var init = () => {
     const table2 = getTable();
@@ -1843,7 +2489,11 @@
     }
     bindBack();
     bindAuth();
+    bindDatascope();
     bindFileinput();
+    if (document.querySelector(".xq-rows")) {
+      bindRows();
+    }
   };
 
   // src/ts/index.ts
@@ -1867,10 +2517,10 @@ xq-util/dist/index.mjs:
 
 xq-confirm/dist/index.mjs:
   (*!
-   * xq-confirm v1.0.10 (https://xqkeji.cn/demo/xq-confirm)
+   * xq-confirm v1.0.9 (https://xqkeji.cn/demo/xq-confirm)
    * Author xqkeji.cn
-   * LICENSE SSPL-1.0
-   * Copyright 2024 xqkeji.cn
+   * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
+   * Copyright 2023 xqkeji.cn
    *)
 
 xq-mask/dist/index.mjs:
@@ -1887,5 +2537,13 @@ xq-html5sortable/dist/index.mjs:
    * Author xqkeji.cn
    * LICENSE MIT
    * Copyright 2023 xqkeji.cn
+   *)
+
+xq-rows/dist/index.mjs:
+  (*!
+   * xq-rows v0.3.0 (https://xqkeji.cn/)
+   * Author xqkeji.cn
+   * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
+   * Copyright 2026 xqkeji.cn
    *)
 */
