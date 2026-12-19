@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.4.0 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.6.0 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -85,9 +85,13 @@ body {
 #xqkeji-page-body .xq-auth-tools .xq-auth-only {
   font-weight: 400;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  padding-left: 0;
 }
 #xqkeji-page-body .xq-auth-tools .xq-auth-only .form-check-input {
-  margin-right: 0.35rem;
+  float: none;
+  margin: 0 0.35rem 0 0;
 }
 #xqkeji-page-body .xq-auth-tools .xq-auth-summary {
   color: #6c757d;
@@ -136,7 +140,9 @@ body {
   display: none;
 }
 #xqkeji-page-body .xq-auth-table li.xq-auth-item-hide,
-#xqkeji-page-body .xq-auth-table tr.xq-auth-row-hide {
+#xqkeji-page-body .xq-auth-table tr.xq-auth-row-hide,
+#xqkeji-page-body .xq-scope-table li.xq-auth-item-hide,
+#xqkeji-page-body .xq-scope-table tr.xq-auth-row-hide {
   display: none !important;
 }
 #xqkeji-page-body .xqkeji-auth-check {
@@ -167,6 +173,20 @@ body {
   display: inline-block;
   width: auto;
   margin-left: 0.35rem;
+}
+#xqkeji-page-body .xq-scope-table .xq-auth-check-row > .xq-scope-select {
+  margin-left: 0;
+}
+#xqkeji-page-body .xq-scope-table .xqkeji-auth-check li {
+  flex-wrap: wrap;
+}
+#xqkeji-page-body .xq-scope-table .xqkeji-auth-check li > label {
+  flex: 0 0 auto;
+}
+@media (max-width: 575.98px) {
+  #xqkeji-page-body .xq-scope-wrap {
+    overflow-x: auto;
+  }
 }
 
 .xq-captcha {

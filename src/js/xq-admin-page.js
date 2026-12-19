@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.4.0 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.6.0 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -1697,10 +1697,16 @@
     if (holder.parentNode) {
       holder.parentNode.insertBefore(tools, holder);
     }
+    let filtering = false;
     const applyView = () => {
       const keyword = search.value.trim().toLowerCase();
       const onlySelected = only_box.checked;
-      const filtering = keyword !== "" || onlySelected;
+      if (!filtering && (keyword !== "" || onlySelected)) {
+        for (const mod of modules) {
+          mod.collapsed = false;
+        }
+      }
+      filtering = keyword !== "" || onlySelected;
       for (const mod of modules) {
         let visible = 0;
         for (const group of mod.groups) {
@@ -1718,7 +1724,7 @@
           group.row.classList.toggle("xq-auth-row-hide", filtering && shown === 0);
           visible += shown;
         }
-        const folded = !filtering && mod.collapsed;
+        const folded = mod.collapsed;
         mod.table.classList.toggle("xq-auth-nomatch", filtering && visible === 0);
         mod.table.classList.toggle("xq-auth-collapsed", folded);
         const mark = mod.fold.firstElementChild;
@@ -1809,8 +1815,8 @@
 
   // src/ts/xq-datascope.ts
   var SCOPE_MODES = [
-    ["", "\u672A\u9009\uFF08\u6309\u6700\u4E25\uFF09"],
-    ["self", "\u4EC5\u672C\u4EBA"],
+    ["", "\u672A\u9009\uFF08\u4EC5\u672C\u4EBA\uFF09"],
+    ["owner", "\u4EC5\u672C\u4EBA"],
     ["dept", "\u672C\u90E8\u95E8"],
     ["dept_child", "\u672C\u90E8\u95E8\u53CA\u5176\u5B50\u90E8\u95E8"],
     ["all", "\u5168\u90E8\u6570\u636E"]
@@ -1869,10 +1875,12 @@
     const sibling = input.nextElementSibling;
     return sibling && sibling.tagName === "LABEL" ? (sibling.textContent || "").trim() : "";
   };
+  var eff = (value) => value === "" ? "owner" : value;
   var countOff = (group) => {
     let off = 0;
+    const base = eff(group.select.value);
     for (const act of group.acts) {
-      if (act.value !== "" && act.value !== group.select.value) {
+      if (act.select.value !== "" && act.select.value !== base) {
         off++;
       }
     }
@@ -1896,6 +1904,7 @@
       if (!head_cell || !cells.length) {
         continue;
       }
+      const mod_text = cellTitle(head_cell).toLowerCase();
       const table2 = el("table", "table table-bordered table-hover table-striped xq-scope-table");
       const body = document.createElement("tbody");
       const head_row = document.createElement("tr");
@@ -1915,12 +1924,14 @@
         const controller = cell.querySelector("input[xq-scope]");
         const url = nameValue(controller.getAttribute("name"));
         const row = document.createElement("tr");
+        const row_text = mod_text + " " + (cellTitle(cell) || url) + " " + url;
         const cell_res = el("td", "xq-auth-check-row");
-        const select = newSelect("dataScope[" + url + "]", SCOPE_MODES);
+        const select = newSelect("scope[" + url + "]", SCOPE_MODES);
         const group_badge = el("span", "xq-auth-count xq-auth-count-row");
         cell_res.appendChild(document.createTextNode(" " + (cellTitle(cell) || url) + " "));
-        cell_res.appendChild(select);
         cell_res.appendChild(group_badge);
+        cell_res.appendChild(document.createElement("br"));
+        cell_res.appendChild(select);
         row.appendChild(cell_res);
         const cell_acts = el("td", "");
         const ul = el("ul", "xqkeji-auth-check");
@@ -1935,14 +1946,15 @@
           if (!act) {
             continue;
           }
+          const title = labelOf(input) || act;
           const li = el("li", "d-flex align-items-center");
-          const act_select = newSelect("dataScope[" + url + "/" + act + "]", ACT_MODES);
-          li.appendChild(el("label", "", labelOf(input) || act));
+          const act_select = newSelect("scope[" + url + "/" + act + "]", ACT_MODES);
+          li.appendChild(el("label", "", title));
           li.appendChild(act_select);
           ul.appendChild(li);
-          acts.push(act_select);
+          acts.push({ li, select: act_select, text: (row_text + " " + title + " " + full).toLowerCase() });
         }
-        mod.groups.push({ select, badge: group_badge, acts });
+        mod.groups.push({ row, select, badge: group_badge, acts });
         body.appendChild(row);
       }
       table2.appendChild(body);
@@ -1952,7 +1964,53 @@
     if (!modules.length) {
       return;
     }
+    const tools = el("div", "xq-auth-tools");
+    const search = el("input", "form-control form-control-sm xq-auth-search");
+    search.type = "search";
+    search.placeholder = "\u641C\u7D22\u52A8\u4F5C\u540D / \u63A7\u5236\u5668";
+    const only = el("label", "form-check form-check-inline mb-0 xq-auth-only");
+    const only_box = el("input", "form-check-input xq-auth-only-selected");
+    only_box.type = "checkbox";
+    only.appendChild(only_box);
+    only.appendChild(document.createTextNode("\u4EC5\u663E\u793A\u5DF2\u8BBE\u8303\u56F4"));
+    const summary = el("span", "xq-auth-summary");
+    tools.appendChild(search);
+    tools.appendChild(only);
+    tools.appendChild(summary);
+    wrap.insertBefore(tools, wrap.firstChild);
+    let filtering = false;
+    const applyView = () => {
+      const keyword = search.value.trim().toLowerCase();
+      const onlySet = only_box.checked;
+      if (!filtering && (keyword !== "" || onlySet)) {
+        for (const mod of modules) {
+          mod.collapsed = false;
+        }
+      }
+      filtering = keyword !== "" || onlySet;
+      for (const mod of modules) {
+        let visible = 0;
+        for (const group of mod.groups) {
+          let shown = 0;
+          for (const act of group.acts) {
+            const hit = (keyword === "" || act.text.indexOf(keyword) >= 0) && (!onlySet || act.select.value !== "" || group.select.value !== "");
+            act.li.classList.toggle("xq-auth-item-hide", !hit);
+            if (hit) {
+              shown++;
+            }
+          }
+          group.row.classList.toggle("xq-auth-row-hide", filtering && shown === 0);
+          visible += shown;
+        }
+        const folded = mod.collapsed;
+        mod.table.classList.toggle("xq-auth-nomatch", filtering && visible === 0);
+        mod.table.classList.toggle("xq-auth-collapsed", folded);
+        fillFold(mod.fold, !folded, folded ? "\u5C55\u5F00\u8BE5\u6A21\u5757" : "\u6536\u8D77\u8BE5\u6A21\u5757");
+      }
+    };
     const refresh = () => {
+      let granted = 0;
+      let total = 0;
       for (const mod of modules) {
         let set = 0;
         let same = "";
@@ -1964,7 +2022,7 @@
           if (first) {
             same = group.select.value;
             first = false;
-          } else if (group.select.value !== same) {
+          } else if (eff(group.select.value) !== eff(same)) {
             same = MIXED;
           }
           const off = countOff(group);
@@ -1974,9 +2032,11 @@
         mod.select.value = same;
         mod.badge.textContent = set + "/" + mod.groups.length;
         mod.badge.classList.toggle("xq-auth-count-none", set === 0);
-        mod.table.classList.toggle("xq-auth-collapsed", mod.collapsed);
-        fillFold(mod.fold, !mod.collapsed, mod.collapsed ? "\u5C55\u5F00\u8BE5\u6A21\u5757" : "\u6536\u8D77\u8BE5\u6A21\u5757");
+        granted += set;
+        total += mod.groups.length;
       }
+      summary.textContent = modules.length + " \u4E2A\u6A21\u5757 \xB7 \u5DF2\u8BBE\u8303\u56F4 " + granted + "/" + total;
+      applyView();
     };
     const followModule = (mod) => {
       const value = mod.select.value;
@@ -1986,21 +2046,23 @@
       for (const group of mod.groups) {
         group.select.value = value;
         for (const act of group.acts) {
-          act.value = value || "";
+          act.select.value = value || "";
         }
       }
     };
     const followGroup = (group) => {
       for (const act of group.acts) {
-        act.value = group.select.value || "";
+        act.select.value = group.select.value || "";
       }
     };
     for (const mod of modules) {
       mod.fold.addEventListener("click", () => {
         mod.collapsed = !mod.collapsed;
-        refresh();
+        applyView();
       });
     }
+    search.addEventListener("input", applyView);
+    only_box.addEventListener("change", applyView);
     wrap.addEventListener("change", (event) => {
       const target = event.target;
       if (!target || !target.classList.contains("xq-scope-select")) {
