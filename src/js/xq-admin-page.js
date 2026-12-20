@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.6.0 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.6.1 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -1815,14 +1815,15 @@
 
   // src/ts/xq-datascope.ts
   var SCOPE_MODES = [
-    ["", "\u672A\u9009\uFF08\u4EC5\u672C\u4EBA\uFF09"],
+    ["", "\u9ED8\u8BA4\uFF08\u4EC5\u672C\u4EBA\uFF09"],
     ["owner", "\u4EC5\u672C\u4EBA"],
     ["dept", "\u672C\u90E8\u95E8"],
     ["dept_child", "\u672C\u90E8\u95E8\u53CA\u5176\u5B50\u90E8\u95E8"],
     ["all", "\u5168\u90E8\u6570\u636E"]
   ];
-  var ACT_MODES = [["", "\u8DDF\u968F\u63A7\u5236\u5668"]].concat(SCOPE_MODES.slice(1));
+  var ACT_MODES = [["", "\u8DDF\u968F"]].concat(SCOPE_MODES.slice(1));
   var MIXED = "mixed";
+  var MOD_MODES = [["", "\u4E0D\u6279\u91CF\u8BBE\u7F6E"]].concat(SCOPE_MODES.slice(1)).concat([[MIXED, "\u5404\u63A7\u5236\u5668\u81EA\u5B9A"]]);
   var nameValue = (name) => {
     const matched = name ? name.match(/\[(.+)\]/) : null;
     return matched ? matched[1] : "";
@@ -1867,6 +1868,9 @@
       if (value === "") {
         option.setAttribute("selected", "selected");
       }
+      if (value === MIXED) {
+        option.disabled = true;
+      }
       select.appendChild(option);
     }
     return select;
@@ -1875,10 +1879,53 @@
     const sibling = input.nextElementSibling;
     return sibling && sibling.tagName === "LABEL" ? (sibling.textContent || "").trim() : "";
   };
-  var eff = (value) => value === "" ? "owner" : value;
+  var eff = (value, sel) => {
+    if (value !== "") {
+      return value;
+    }
+    const declared = sel ? sel.getAttribute("data-default") : null;
+    return declared ? declared : "owner";
+  };
+  var hasMode = (sel, value) => {
+    for (const opt of sel.options) {
+      if (opt.value === value) {
+        return true;
+      }
+    }
+    return false;
+  };
+  var syncModuleModes = (mod) => {
+    const sel = mod.select;
+    if (!sel) {
+      return;
+    }
+    let anchor = null;
+    for (const opt of sel.options) {
+      if (opt.value === MIXED) {
+        anchor = opt;
+        break;
+      }
+    }
+    for (const group of mod.groups) {
+      const from = group.select;
+      if (!from) {
+        continue;
+      }
+      for (const opt of from.options) {
+        const value = opt.value;
+        if (value === "" || value === MIXED || hasMode(sel, value)) {
+          continue;
+        }
+        const add = document.createElement("option");
+        add.value = value;
+        add.textContent = opt.textContent || value;
+        sel.insertBefore(add, anchor);
+      }
+    }
+  };
   var countOff = (group) => {
     let off = 0;
-    const base = eff(group.select.value);
+    const base = eff(group.select ? group.select.value : "", group.select);
     for (const act of group.acts) {
       if (act.select.value !== "" && act.select.value !== base) {
         off++;
@@ -1886,12 +1933,77 @@
     }
     return off;
   };
+  var buildTools = (wrap) => {
+    const tools = el("div", "xq-auth-tools");
+    const search = el("input", "form-control form-control-sm xq-auth-search");
+    search.type = "search";
+    search.placeholder = "\u641C\u7D22\u52A8\u4F5C\u540D / \u63A7\u5236\u5668";
+    const only = el("label", "form-check form-check-inline mb-0 xq-auth-only");
+    const only_box = el("input", "form-check-input xq-auth-only-selected");
+    only_box.type = "checkbox";
+    only.appendChild(only_box);
+    only.appendChild(document.createTextNode("\u4EC5\u663E\u793A\u5DF2\u8BBE\u8303\u56F4"));
+    const summary = el("span", "xq-auth-summary");
+    tools.appendChild(search);
+    tools.appendChild(only);
+    tools.appendChild(summary);
+    wrap.insertBefore(tools, wrap.firstChild);
+  };
+  var collectRendered = (wrap, modules) => {
+    const authCheckTableClass = getOption("authCheckTableClass");
+    const authCheckRowClass = getOption("authCheckRowClass");
+    for (const node of wrap.querySelectorAll("table.xq-scope-table")) {
+      const table2 = node;
+      const head_cell = table2.querySelector(authCheckTableClass);
+      if (!head_cell) {
+        continue;
+      }
+      const mod_text = cellTitle(head_cell).toLowerCase();
+      const mod = {
+        table: table2,
+        fold: head_cell.querySelector(".xq-auth-fold"),
+        badge: head_cell.querySelector(".xq-auth-count-module"),
+        select: head_cell.querySelector("select.xq-scope-select"),
+        groups: [],
+        // 折叠初值从服务端写的类名接手：出厂是收起态，之后归用户管
+        collapsed: table2.classList.contains("xq-auth-collapsed")
+      };
+      for (const row_cell of table2.querySelectorAll(authCheckRowClass)) {
+        const cell = row_cell;
+        const row = cell.parentElement;
+        const select = cell.querySelector("select.xq-scope-select");
+        const badge = cell.querySelector(".xq-auth-count-row");
+        if (!row || !badge) {
+          continue;
+        }
+        const url = nameValue(select ? select.getAttribute("name") : null);
+        const group_text = mod_text + " " + (cellTitle(cell) || url) + " " + url;
+        const acts = [];
+        for (const li_cell of row.querySelectorAll(".xqkeji-auth-check li")) {
+          const li = li_cell;
+          const act_select = li.querySelector("select.xq-scope-select");
+          if (!act_select) {
+            continue;
+          }
+          const full = nameValue(act_select.getAttribute("name"));
+          const act = url && full.indexOf(url + "/") === 0 ? full.slice(url.length + 1) : full;
+          const label = li.querySelector("label");
+          const title = label ? (label.textContent || "").trim() : "";
+          acts.push({ li, select: act_select, text: (group_text + " " + title + " " + full).toLowerCase() });
+        }
+        mod.groups.push({ row, select, badge, acts, text: group_text.toLowerCase() });
+      }
+      if (mod.groups.length) {
+        modules.push(mod);
+      }
+    }
+  };
   var bindDatascope = () => {
     const wrap = document.querySelector(getOption("scopeWrapClass"));
-    const authTables = document.querySelectorAll(getOption("authTableClass"));
-    if (!wrap || !authTables.length) {
+    if (!wrap) {
       return;
     }
+    const authTables = document.querySelectorAll(getOption("authTableClass"));
     const authCheckTableClass = getOption("authCheckTableClass");
     const authCheckRowClass = getOption("authCheckRowClass");
     const modules = [];
@@ -1911,7 +2023,7 @@
       const mod_cell = el("td", "xq-auth-check-table");
       mod_cell.setAttribute("colspan", "2");
       const fold = newFold();
-      const mod_select = newSelect("", SCOPE_MODES.concat([[MIXED, "\u5404\u63A7\u5236\u5668\u81EA\u5B9A"]]));
+      const mod_select = newSelect("", MOD_MODES);
       const mod_badge = el("span", "xq-auth-count xq-auth-count-module");
       mod_cell.appendChild(fold);
       mod_cell.appendChild(document.createTextNode(" " + cellTitle(head_cell) + " "));
@@ -1954,7 +2066,7 @@
           ul.appendChild(li);
           acts.push({ li, select: act_select, text: (row_text + " " + title + " " + full).toLowerCase() });
         }
-        mod.groups.push({ row, select, badge: group_badge, acts });
+        mod.groups.push({ row, select, badge: group_badge, acts, text: row_text.toLowerCase() });
         body.appendChild(row);
       }
       table2.appendChild(body);
@@ -1962,22 +2074,17 @@
       modules.push(mod);
     }
     if (!modules.length) {
+      collectRendered(wrap, modules);
+    }
+    if (!modules.length) {
       return;
     }
-    const tools = el("div", "xq-auth-tools");
-    const search = el("input", "form-control form-control-sm xq-auth-search");
-    search.type = "search";
-    search.placeholder = "\u641C\u7D22\u52A8\u4F5C\u540D / \u63A7\u5236\u5668";
-    const only = el("label", "form-check form-check-inline mb-0 xq-auth-only");
-    const only_box = el("input", "form-check-input xq-auth-only-selected");
-    only_box.type = "checkbox";
-    only.appendChild(only_box);
-    only.appendChild(document.createTextNode("\u4EC5\u663E\u793A\u5DF2\u8BBE\u8303\u56F4"));
-    const summary = el("span", "xq-auth-summary");
-    tools.appendChild(search);
-    tools.appendChild(only);
-    tools.appendChild(summary);
-    wrap.insertBefore(tools, wrap.firstChild);
+    if (!wrap.querySelector(".xq-auth-tools")) {
+      buildTools(wrap);
+    }
+    const search = wrap.querySelector(".xq-auth-search");
+    const only_box = wrap.querySelector(".xq-auth-only-selected");
+    const summary = wrap.querySelector(".xq-auth-summary");
     let filtering = false;
     const applyView = () => {
       const keyword = search.value.trim().toLowerCase();
@@ -1992,12 +2099,16 @@
         let visible = 0;
         for (const group of mod.groups) {
           let shown = 0;
+          const groupSet = group.select ? group.select.value !== "" : false;
           for (const act of group.acts) {
-            const hit = (keyword === "" || act.text.indexOf(keyword) >= 0) && (!onlySet || act.select.value !== "" || group.select.value !== "");
+            const hit = (keyword === "" || act.text.indexOf(keyword) >= 0) && (!onlySet || act.select.value !== "" || groupSet);
             act.li.classList.toggle("xq-auth-item-hide", !hit);
             if (hit) {
               shown++;
             }
+          }
+          if (!group.acts.length) {
+            shown = (keyword === "" || group.text.indexOf(keyword) >= 0) && (!onlySet || groupSet) ? 1 : 0;
           }
           group.row.classList.toggle("xq-auth-row-hide", filtering && shown === 0);
           visible += shown;
@@ -2014,22 +2125,27 @@
       for (const mod of modules) {
         let set = 0;
         let same = "";
+        let sameSel = null;
         let first = true;
         for (const group of mod.groups) {
-          if (group.select.value !== "") {
+          const value = group.select ? group.select.value : "";
+          if (value !== "") {
             set++;
           }
           if (first) {
-            same = group.select.value;
+            same = value;
+            sameSel = group.select;
             first = false;
-          } else if (eff(group.select.value) !== eff(same)) {
+          } else if (eff(value, group.select) !== eff(same, sameSel)) {
             same = MIXED;
           }
           const off = countOff(group);
           group.badge.textContent = group.acts.length + " \u52A8\u4F5C" + (off ? " \xB7 " + off + " \u5355\u72EC\u6307\u5B9A" : "");
           group.badge.classList.toggle("xq-auth-count-none", off === 0);
         }
-        mod.select.value = same;
+        if (mod.select) {
+          mod.select.value = hasMode(mod.select, same) ? same : MIXED;
+        }
         mod.badge.textContent = set + "/" + mod.groups.length;
         mod.badge.classList.toggle("xq-auth-count-none", set === 0);
         granted += set;
@@ -2044,18 +2160,19 @@
         return;
       }
       for (const group of mod.groups) {
-        group.select.value = value;
+        if (group.select && !hasMode(group.select, value)) {
+          continue;
+        }
+        if (group.select) {
+          group.select.value = value;
+        }
         for (const act of group.acts) {
-          act.select.value = value || "";
+          act.select.value = "";
         }
       }
     };
-    const followGroup = (group) => {
-      for (const act of group.acts) {
-        act.select.value = group.select.value || "";
-      }
-    };
     for (const mod of modules) {
+      syncModuleModes(mod);
       mod.fold.addEventListener("click", () => {
         mod.collapsed = !mod.collapsed;
         applyView();
@@ -2076,7 +2193,9 @@
         }
         for (const group of mod.groups) {
           if (group.select === target) {
-            followGroup(group);
+            for (const act of group.acts) {
+              act.select.value = "";
+            }
             refresh();
             return;
           }
