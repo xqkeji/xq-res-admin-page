@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.7.0 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.7.1 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -488,6 +488,70 @@ body {
   #xq-page-size.parent {
     margin-left: 0.25rem !important;
   }
+}
+/* 二次验证绑定页：二维码 + 密钥 + 就地反馈 */
+.xq-twofactor-setup .xq-twofactor-qr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 236px;
+  min-height: 236px;
+  line-height: 0;
+}
+.xq-twofactor-setup .xq-twofactor-qr canvas {
+  max-width: 100%;
+  height: auto;
+}
+.xq-twofactor-setup .xq-twofactor-qr-failed {
+  line-height: 1.5;
+  font-size: 0.875rem;
+  color: #6c757d;
+}
+
+.xq-twofactor-steps {
+  padding-left: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+.xq-twofactor-steps li {
+  margin-bottom: 0.25rem;
+}
+
+.xq-twofactor-secret {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: #f8f9fa;
+  border: 1px dashed #dee2e6;
+  border-radius: 0.375rem;
+}
+.xq-twofactor-secret .xq-twofactor-secret-label {
+  font-size: 0.875rem;
+  color: #6c757d;
+}
+.xq-twofactor-secret code.xq-twofactor-secret-value {
+  flex: 1 1 auto;
+  font-size: 0.95rem;
+  letter-spacing: 1px;
+  word-break: break-all;
+  user-select: all;
+  color: inherit;
+  background: transparent;
+}
+
+.xq-twofactor-bound {
+  line-height: 1.6;
+}
+
+.xq-twofactor-result {
+  margin-top: 0.5rem;
+}
+
+/* 登录页口令行的摘回钩子：模板给的 .input-group 自带 display:flex，
+   UA 的 [hidden] 压不过作者样式，只能自己补一条带 !important 的 */
+.xq-twofactor-row[hidden] {
+  display: none !important;
 }
 
 /*# sourceMappingURL=xq-admin-page.css.map */

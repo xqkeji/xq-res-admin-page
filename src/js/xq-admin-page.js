@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.7.0 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.7.1 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -4474,30 +4474,222 @@
 
   // src/ts/xq-twofactor.ts
   var import_qrcode = __toESM(require_browser());
-  var bindTwofactor = () => {
-    const boxes = document.querySelectorAll(".xq-twofactor-setup");
-    for (const box of boxes) {
-      const uri = box.getAttribute("data-uri");
-      if (!uri) {
-        continue;
+  var showResult = (box, ok, message) => {
+    box.className = "xq-twofactor-result alert " + (ok ? "alert-success" : "alert-danger");
+    box.textContent = message;
+    box.hidden = false;
+  };
+  var drawQr = (setup) => {
+    const uri = setup.getAttribute("data-uri");
+    const slot = setup.querySelector(".xq-twofactor-qr");
+    if (!uri || !slot) {
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    import_qrcode.default.toCanvas(canvas, uri, { errorCorrectionLevel: "M", margin: 2, width: 220 }, (err) => {
+      if (err) {
+        const p = document.createElement("p");
+        p.className = "xq-twofactor-qr-failed";
+        p.textContent = "\u4E8C\u7EF4\u7801\u751F\u6210\u5931\u8D25\uFF0C\u8BF7\u6539\u7528\u4E0B\u65B9\u5BC6\u94A5\u624B\u52A8\u8F93\u5165.";
+        slot.appendChild(p);
+        return;
       }
-      const canvas = document.createElement("canvas");
-      import_qrcode.default.toCanvas(canvas, uri, { errorCorrectionLevel: "M", margin: 2 }, (err) => {
-        if (err) {
-          const p = document.createElement("p");
-          p.className = "xq-twofactor-qr-failed";
-          p.textContent = "\u4E8C\u7EF4\u7801\u751F\u6210\u5931\u8D25\uFF0C\u8BF7\u6539\u7528\u4E0B\u65B9\u5BC6\u94A5\u624B\u52A8\u8F93\u5165.";
-          box.insertBefore(p, box.firstChild);
-          return;
-        }
-        canvas.className = "xq-twofactor-qr";
-        box.insertBefore(canvas, box.firstChild);
+      slot.appendChild(canvas);
+    });
+  };
+  var legacyCopy = (text) => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (e) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  };
+  var bindCopy2 = (setup) => {
+    const btn = setup.querySelector(".xq-twofactor-copy");
+    const secret = setup.getAttribute("data-secret");
+    if (!btn || !secret) {
+      return;
+    }
+    btn.hidden = false;
+    btn.addEventListener("click", () => {
+      const back = (ok) => {
+        btn.textContent = ok ? "\u5DF2\u590D\u5236" : "\u590D\u5236\u5931\u8D25";
+        window.setTimeout(() => {
+          btn.textContent = "\u590D\u5236";
+        }, 2e3);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(secret).then(() => back(true), () => back(legacyCopy(secret)));
+      } else {
+        back(legacyCopy(secret));
+      }
+    });
+  };
+  var buildBody = (form, submitter) => {
+    let data = null;
+    if (submitter) {
+      try {
+        data = new FormData(form, submitter);
+      } catch (e) {
+        data = null;
+      }
+    }
+    if (!data) {
+      data = new FormData(form);
+    }
+    const name = submitter ? submitter.getAttribute("name") : null;
+    if (name && data.get(name) === null) {
+      data.append(name, submitter ? submitter.getAttribute("value") || "1" : "1");
+    }
+    return data;
+  };
+  var apiUrl = (form) => {
+    const url = new URL(form.action, window.location.href);
+    url.searchParams.set("xq-api", "1");
+    return url.toString();
+  };
+  var fieldRow = (form, name) => {
+    const el2 = form.elements.namedItem(name);
+    if (!el2) {
+      return null;
+    }
+    return el2.closest(".form-group");
+  };
+  var setBusy = (form, busy) => {
+    for (const btn of form.querySelectorAll('input[type="submit"],button[type="submit"]')) {
+      btn.disabled = busy;
+    }
+  };
+  var namedItem = (form, name) => {
+    const el2 = form.elements.namedItem(name);
+    return el2 ? el2 : null;
+  };
+  var syncState = (page, form) => {
+    const bound = page.classList.contains("is-bound");
+    const bind = namedItem(form, "bind");
+    const unbind = namedItem(form, "unbind");
+    const codeRow = fieldRow(form, "twofactor");
+    if (bound) {
+      if (bind) {
+        bind.hidden = true;
+      }
+      if (unbind) {
+        unbind.hidden = false;
+      }
+      if (codeRow) {
+        codeRow.hidden = true;
+      }
+    } else if (!page.querySelector(".xq-twofactor-setup")) {
+      if (bind) {
+        bind.hidden = true;
+      }
+      if (unbind) {
+        unbind.hidden = true;
+      }
+      if (codeRow) {
+        codeRow.hidden = true;
+      }
+    } else {
+      if (unbind) {
+        unbind.hidden = true;
+      }
+    }
+  };
+  var afterBind = (page, form) => {
+    page.classList.add("is-bound");
+    const setup = page.querySelector(".xq-twofactor-setup");
+    if (setup) {
+      setup.hidden = true;
+    }
+    const pwd = namedItem(form, "password");
+    if (pwd) {
+      pwd.value = "";
+    }
+    syncState(page, form);
+  };
+  var bindForm = (page, form) => {
+    let result = page.querySelector(".xq-twofactor-result");
+    if (!result) {
+      result = document.createElement("div");
+      result.className = "xq-twofactor-result";
+      result.hidden = true;
+      if (form.parentNode) {
+        form.parentNode.insertBefore(result, form);
+      }
+    }
+    const box = result;
+    let clicked = null;
+    for (const btn of form.querySelectorAll('input[type="submit"],button[type="submit"]')) {
+      btn.addEventListener("click", () => {
+        clicked = btn;
       });
+    }
+    syncState(page, form);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const submitter = event.submitter || clicked;
+      const unbinding = !!submitter && submitter.getAttribute("name") === "unbind";
+      setBusy(form, true);
+      fetch(apiUrl(form), {
+        body: buildBody(form, submitter),
+        method: "POST"
+      }).then((response) => {
+        return response.json();
+      }).then((data) => {
+        const ok = !!data && Number(data.code) === 200;
+        const message = data && data.message ? String(data.message) : ok ? "\u64CD\u4F5C\u6210\u529F" : "\u64CD\u4F5C\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5";
+        showResult(box, ok, message);
+        if (ok) {
+          if (unbinding) {
+            window.location.reload();
+          } else {
+            afterBind(page, form);
+          }
+        } else {
+          const code = namedItem(form, "twofactor");
+          if (code) {
+            code.value = "";
+            code.focus();
+          }
+        }
+      }).catch(() => {
+        showResult(box, false, "\u7F51\u7EDC\u5F02\u5E38\uFF0C\u672C\u6B21\u63D0\u4EA4\u6CA1\u6709\u9001\u8FBE\uFF0C\u8BF7\u91CD\u8BD5");
+      }).finally(() => {
+        setBusy(form, false);
+      });
+    });
+  };
+  var bindTwofactor = () => {
+    const page = document.querySelector(".xq-twofactor-page");
+    if (!page) {
+      return;
+    }
+    const setup = page.querySelector(".xq-twofactor-setup");
+    if (setup) {
+      drawQr(setup);
+      bindCopy2(setup);
+    }
+    const form = page.querySelector("form");
+    if (form) {
+      bindForm(page, form);
     }
   };
 
   // src/ts/xq-twofactor-code.ts
   var bindTwofactorCode = () => {
+    if (!hasModal()) {
+      return;
+    }
     const inputs = document.querySelectorAll(".xq-twofactor");
     for (const input of inputs) {
       const checkUrl = input.getAttribute("data-twofactor-check");
@@ -4510,6 +4702,18 @@
       if (!accountEl) {
         continue;
       }
+      const row = rowOf(input);
+      if (row) {
+        row.classList.add("xq-twofactor-row");
+        if (!probeErrored()) {
+          row.hidden = true;
+        }
+      }
+      const reveal = () => {
+        if (row) {
+          row.hidden = false;
+        }
+      };
       const buttons = form.querySelectorAll('button[type="submit"],input[type="submit"]');
       let clicked = null;
       for (const btn of buttons) {
@@ -4523,6 +4727,7 @@
         }
         const submitter = clicked || (buttons.length === 1 ? buttons[0] : null);
         if (!submitter) {
+          reveal();
           return;
         }
         event.preventDefault();
@@ -4536,12 +4741,23 @@
         }).then((response) => {
           return response.json();
         }).then((data) => {
-          if (data && data.code === 200 && data.data && Number(data.data.need) === 1) {
-            askCode(form, input, submitter);
+          const answered = !!data && Number(data.code) === 200 && !!data.data;
+          rememberProbe(answered);
+          if (answered && Number(data.data.need) === 1) {
+            if (!askCode(form, input, submitter)) {
+              rememberProbe(false);
+              reveal();
+              passSubmit(form, submitter);
+            }
           } else {
+            if (!answered) {
+              reveal();
+            }
             passSubmit(form, submitter);
           }
         }).catch(() => {
+          rememberProbe(false);
+          reveal();
           passSubmit(form, submitter);
         });
       });
@@ -4574,7 +4790,31 @@
       box = modal.querySelector(".xq-twofactor-code");
       if (box) {
         box.focus();
+        return true;
       }
+    }
+    return false;
+  };
+  var hasModal = () => {
+    const bs = window.bootstrap;
+    return !!bs && !!bs.Modal;
+  };
+  var rowOf = (input) => {
+    const row = input.closest(".input-group") || input.closest(".form-group") || input.parentElement;
+    return row ? row : null;
+  };
+  var PROBE_KEY = "xq-twofactor-probe";
+  var probeErrored = () => {
+    try {
+      return window.sessionStorage.getItem(PROBE_KEY) === "error";
+    } catch (e) {
+      return false;
+    }
+  };
+  var rememberProbe = (ok) => {
+    try {
+      window.sessionStorage.setItem(PROBE_KEY, ok ? "ok" : "error");
+    } catch (e) {
     }
   };
 
@@ -4885,7 +5125,7 @@
     if (document.querySelector(".xq-rows")) {
       bindRows();
     }
-    if (document.querySelector(".xq-twofactor-setup")) {
+    if (document.querySelector(".xq-twofactor-page")) {
       bindTwofactor();
     }
     if (document.querySelector(".xq-twofactor[data-twofactor-check]")) {
