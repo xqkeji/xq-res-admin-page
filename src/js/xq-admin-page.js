@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.7.2 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.7.3 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -4706,6 +4706,8 @@
       if (row) {
         row.classList.add("xq-twofactor-row");
         if (!probeErrored()) {
+          ;
+          input.value = "";
           row.hidden = true;
         }
       }
@@ -4745,9 +4747,7 @@
           rememberProbe(answered);
           if (answered && Number(data.data.need) === 1) {
             if (!askCode(form, input, submitter)) {
-              rememberProbe(false);
-              reveal();
-              passSubmit(form, submitter);
+              giveUp(form, submitter, reveal);
             }
           } else {
             if (!answered) {
@@ -4756,9 +4756,7 @@
             passSubmit(form, submitter);
           }
         }).catch(() => {
-          rememberProbe(false);
-          reveal();
-          passSubmit(form, submitter);
+          giveUp(form, submitter, reveal);
         });
       });
     }
@@ -4771,29 +4769,52 @@
       form.submit();
     }
   };
+  var CODE_LEN = 6;
+  var TIP_TEXT = "\u8BF7\u8F93\u5165 6 \u4F4D\u6570\u5B57\u9A8C\u8BC1\u7801";
   var askCode = (form, input, submitter) => {
-    let box = null;
     xqConfirm({
       type: "confirm",
       title: "\u4E8C\u6B21\u9A8C\u8BC1",
       size: "modal-sm",
-      content: '\u8BF7\u8F93\u5165\u9A8C\u8BC1\u5668 App \u7684 6 \u4F4D\u53E3\u4EE4\u3002<input class="form-control mt-2 xq-twofactor-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code">',
+      content: '\u8BF7\u8F93\u5165\u9A8C\u8BC1\u5668 App \u7684 6 \u4F4D\u53E3\u4EE4\u3002<input class="form-control mt-2 xq-twofactor-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="text-danger small mt-1 xq-twofactor-code-tip" hidden></div>',
       confirm() {
-        if (box && box.value.trim() !== "") {
-          input.value = box.value.trim();
-        }
         passSubmit(form, submitter);
       }
     });
     const modal = document.getElementById("xq-bs-modal");
-    if (modal) {
-      box = modal.querySelector(".xq-twofactor-code");
-      if (box) {
-        box.focus();
-        return true;
-      }
+    if (!modal) {
+      return false;
     }
-    return false;
+    const box = modal.querySelector(".xq-twofactor-code");
+    const tip = modal.querySelector(".xq-twofactor-code-tip");
+    const footer = modal.querySelector(".modal-footer");
+    if (!box || !tip || !footer) {
+      return false;
+    }
+    footer.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!target || !target.closest("#xq-bs-modal-confirm")) {
+        return;
+      }
+      const code = box.value.replace(/\D/g, "");
+      if (code.length !== CODE_LEN) {
+        event.preventDefault();
+        event.stopPropagation();
+        tip.textContent = TIP_TEXT;
+        tip.hidden = false;
+        box.focus();
+        return;
+      }
+      input.value = code;
+      tip.hidden = true;
+    }, true);
+    box.focus();
+    return true;
+  };
+  var giveUp = (form, submitter, reveal) => {
+    rememberProbe(false);
+    reveal();
+    passSubmit(form, submitter);
   };
   var hasModal = () => {
     const bs = window.bootstrap;
