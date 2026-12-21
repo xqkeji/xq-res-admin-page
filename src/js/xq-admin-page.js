@@ -1,5 +1,5 @@
 /*!
- * xq-admin-page v1.7.3 (https://xqkeji.cn/demo/xq-admin-page)
+ * xq-admin-page v1.7.4 (https://xqkeji.cn/demo/xq-admin-page)
  * Author xqkeji.cn
  * LICENSE AGPL-3.0-only OR LicenseRef-xqkeji-commercial
  * Copyright 2026 xqkeji.cn
@@ -4686,6 +4686,25 @@
   };
 
   // src/ts/xq-twofactor-code.ts
+  var CODE_LEN = 6;
+  var FMT_TIP = "\u8BF7\u8F93\u5165 6 \u4F4D\u6570\u5B57\u9A8C\u8BC1\u7801";
+  var BUSY_TIP = "\u6B63\u5728\u6821\u9A8C\u2026";
+  var FAIL_TIP = "\u4E8C\u6B21\u9A8C\u8BC1\u7801\u4E0D\u6B63\u786E\uFF0C\u8BF7\u91CD\u65B0\u8F93\u5165";
+  var HAS_CAPTCHA = ".xq-captcha";
+  var API_KEY = "xq-twofactor-api";
+  var apiBroken = () => {
+    try {
+      return window.sessionStorage.getItem(API_KEY) === "broken";
+    } catch (e) {
+      return false;
+    }
+  };
+  var markApiBroken = () => {
+    try {
+      window.sessionStorage.setItem(API_KEY, "broken");
+    } catch (e) {
+    }
+  };
   var bindTwofactorCode = () => {
     if (!hasModal()) {
       return;
@@ -4703,19 +4722,17 @@
         continue;
       }
       const row = rowOf(input);
-      if (row) {
-        row.classList.add("xq-twofactor-row");
-        if (!probeErrored()) {
-          ;
-          input.value = "";
-          row.hidden = true;
-        }
+      if (!row) {
+        continue;
       }
-      const reveal = () => {
-        if (row) {
-          row.hidden = false;
-        }
+      const field = input;
+      row.classList.add("xq-twofactor-row");
+      const wipe = () => {
+        field.value = "";
+        row.hidden = !probeErrored();
       };
+      wipe();
+      window.addEventListener("pageshow", wipe);
       const buttons = form.querySelectorAll('button[type="submit"],input[type="submit"]');
       let clicked = null;
       for (const btn of buttons) {
@@ -4723,13 +4740,25 @@
           clicked = btn;
         });
       }
+      let submitting = false;
+      const passForm = (submitter) => {
+        submitting = true;
+        if (form.requestSubmit) {
+          form.requestSubmit(submitter);
+        } else {
+          form.submit();
+        }
+        window.setTimeout(() => {
+          submitting = false;
+        }, 0);
+      };
       form.addEventListener("submit", (event) => {
-        if (form.dataset.xqTwofactorPassed === "1" || input.value.trim() !== "") {
+        if (submitting || !row.hidden) {
           return;
         }
         const submitter = clicked || (buttons.length === 1 ? buttons[0] : null);
         if (!submitter) {
-          reveal();
+          row.hidden = false;
           return;
         }
         event.preventDefault();
@@ -4746,40 +4775,37 @@
           const answered = !!data && Number(data.code) === 200 && !!data.data;
           rememberProbe(answered);
           if (answered && Number(data.data.need) === 1) {
-            if (!askCode(form, input, submitter)) {
-              giveUp(form, submitter, reveal);
+            if (!askCode(form, field, submitter, passForm)) {
+              giveUp(field, submitter, passForm);
             }
           } else {
             if (!answered) {
-              reveal();
+              row.hidden = false;
             }
-            passSubmit(form, submitter);
+            passForm(submitter);
           }
         }).catch(() => {
-          giveUp(form, submitter, reveal);
+          giveUp(field, submitter, passForm);
         });
       });
     }
   };
-  var passSubmit = (form, submitter) => {
-    form.dataset.xqTwofactorPassed = "1";
-    if (form.requestSubmit) {
-      form.requestSubmit(submitter);
-    } else {
-      form.submit();
+  var giveUp = (field, submitter, passForm) => {
+    rememberProbe(false);
+    field.value = "";
+    const row = rowOf(field);
+    if (row) {
+      row.hidden = false;
     }
+    passForm(submitter);
   };
-  var CODE_LEN = 6;
-  var TIP_TEXT = "\u8BF7\u8F93\u5165 6 \u4F4D\u6570\u5B57\u9A8C\u8BC1\u7801";
-  var askCode = (form, input, submitter) => {
+  var askCode = (form, field, submitter, passForm) => {
+    let busy = false;
     xqConfirm({
       type: "confirm",
       title: "\u4E8C\u6B21\u9A8C\u8BC1",
       size: "modal-sm",
-      content: '\u8BF7\u8F93\u5165\u9A8C\u8BC1\u5668 App \u7684 6 \u4F4D\u53E3\u4EE4\u3002<input class="form-control mt-2 xq-twofactor-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="text-danger small mt-1 xq-twofactor-code-tip" hidden></div>',
-      confirm() {
-        passSubmit(form, submitter);
-      }
+      content: '\u8BF7\u8F93\u5165\u9A8C\u8BC1\u5668 App \u7684 6 \u4F4D\u53E3\u4EE4\u3002<input class="form-control mt-2 xq-twofactor-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><div class="text-danger small mt-1 xq-twofactor-code-tip" hidden></div>'
     });
     const modal = document.getElementById("xq-bs-modal");
     if (!modal) {
@@ -4791,30 +4817,96 @@
     if (!box || !tip || !footer) {
       return false;
     }
+    const showTip = (text) => {
+      tip.textContent = text;
+      tip.hidden = false;
+    };
+    const send = () => {
+      const code = box.value.replace(/\D/g, "");
+      if (form.querySelector(HAS_CAPTCHA) || apiBroken()) {
+        field.value = code;
+        closeDialog(modal);
+        passForm(submitter);
+        return;
+      }
+      field.value = code;
+      busy = true;
+      showTip(BUSY_TIP);
+      fetch(apiUrl2(form), { body: buildBody2(form, submitter), method: "POST" }).then((response) => {
+        return response.json();
+      }).then((data) => {
+        const ok = !!data && Number(data.code) === 200;
+        const message = data && data.message ? String(data.message) : "";
+        if (ok) {
+          field.value = "";
+          window.location.href = backUrl(form);
+          return;
+        }
+        busy = false;
+        field.value = "";
+        box.value = "";
+        showTip(message || FAIL_TIP);
+        box.focus();
+      }).catch(() => {
+        busy = false;
+        markApiBroken();
+        closeDialog(modal);
+        passForm(submitter);
+      });
+    };
     footer.addEventListener("click", (event) => {
       const target = event.target;
       if (!target || !target.closest("#xq-bs-modal-confirm")) {
         return;
       }
-      const code = box.value.replace(/\D/g, "");
-      if (code.length !== CODE_LEN) {
-        event.preventDefault();
-        event.stopPropagation();
-        tip.textContent = TIP_TEXT;
-        tip.hidden = false;
+      event.preventDefault();
+      event.stopPropagation();
+      if (busy) {
+        showTip(BUSY_TIP);
+        return;
+      }
+      if (box.value.replace(/\D/g, "").length !== CODE_LEN) {
+        showTip(FMT_TIP);
         box.focus();
         return;
       }
-      input.value = code;
-      tip.hidden = true;
+      send();
     }, true);
     box.focus();
     return true;
   };
-  var giveUp = (form, submitter, reveal) => {
-    rememberProbe(false);
-    reveal();
-    passSubmit(form, submitter);
+  var closeDialog = (modal) => {
+    const Modal = window.bootstrap.Modal;
+    const inst = Modal.getInstance(modal);
+    if (inst) {
+      inst.hide();
+    } else {
+      modal.remove();
+    }
+  };
+  var apiUrl2 = (form) => {
+    const url = new URL(form.action, window.location.href);
+    url.searchParams.set("xq-api", "1");
+    return url.toString();
+  };
+  var backUrl = (form) => {
+    return new URL(form.action, window.location.href).toString();
+  };
+  var buildBody2 = (form, submitter) => {
+    let data = null;
+    try {
+      data = new FormData(form, submitter);
+    } catch (e) {
+      data = null;
+    }
+    if (!data) {
+      data = new FormData(form);
+    }
+    const name = submitter.getAttribute("name");
+    if (name && data.get(name) === null) {
+      data.append(name, submitter.getAttribute("value") || "1");
+    }
+    return data;
   };
   var hasModal = () => {
     const bs = window.bootstrap;
